@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>El Farolito — KPI Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0a0a;
+    --surface:   #111111;
+    --surface2:  #1a1a1a;
+    --border:    #2a2a2a;
+    --gold:      #C9952A;
+    --gold-dim:  #7a5a18;
+    --red:       #C0392B;
+    --green:     #1e7e4a;
+    --green-lit: #27ae60;
+    --text:      #f0f0f0;
+    --muted:     #6b6b6b;
+    --accent:    #C9952A;
+    --label:     #999999;
+  }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 14px; }
+  .logo-mark {
+    width: 36px; height: 36px;
+    background: var(--gold);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700; font-size: 16px; color: #000;
+  }
+  .brand-name {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 16px; font-weight: 600; color: var(--text);
+    letter-spacing: 0.02em;
+  }
+  .brand-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .badge {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 11px; font-weight: 500;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .badge-plan { background: #1a1400; color: var(--gold); border: 1px solid var(--gold-dim); }
+  .badge-live { background: #0d1f14; color: var(--green-lit); border: 1px solid #1e5c35; }
+  .last-update { font-size: 11px; color: var(--muted); }
+
+  /* ── FILTER BAR ── */
+  .filterbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    flex-wrap: wrap;
+  }
+  .filter-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-right: 4px; }
+  .filter-btn {
+    padding: 6px 14px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--label);
+    font-size: 12px; font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'Inter', sans-serif;
+  }
+  .filter-btn:hover { border-color: var(--gold-dim); color: var(--text); }
+  .filter-btn.active { background: var(--gold); color: #000; border-color: var(--gold); font-weight: 600; }
+  .filter-divider { width: 1px; height: 20px; background: var(--border); margin: 0 6px; }
+
+  /* ── MAIN LAYOUT ── */
+  .main { padding: 24px 32px 48px; }
+
+  /* ── SECTION LABEL ── */
+  .section-label {
+    font-size: 10px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* ── SCORECARD GRID ── */
+  .scorecard-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .scorecard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .scorecard:hover { border-color: var(--gold-dim); }
+  .scorecard::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--gold);
+  }
+  .scorecard.red::before { background: var(--red); }
+  .scorecard.green::before { background: var(--green-lit); }
+  .scorecard.blue::before { background: #2980b9; }
+
+  .sc-label { font-size: 11px; color: var(--label); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+  .sc-value {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 28px; font-weight: 700; color: var(--text);
+    line-height: 1; margin-bottom: 8px;
+  }
+  .sc-value span { font-size: 14px; font-weight: 400; color: var(--muted); }
+  .sc-target { font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+  .progress-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 2px; transition: width 1s ease; }
+  .fill-gold { background: var(--gold); }
+  .fill-green { background: var(--green-lit); }
+  .fill-red { background: var(--red); }
+  .fill-blue { background: #2980b9; }
+  .sc-trend {
+    position: absolute; top: 16px; right: 16px;
+    font-size: 11px; font-weight: 600;
+    padding: 2px 7px; border-radius: 3px;
+  }
+  .trend-up { background: #0d1f14; color: var(--green-lit); }
+  .trend-down { background: #1f0d0d; color: #e74c3c; }
+  .trend-neutral { background: #1a1400; color: var(--gold); }
+
+  /* ── CHARTS GRID ── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .chart-wide { grid-column: 1 / -1; }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+  .chart-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .chart-subtitle { font-size: 11px; color: var(--muted); }
+  .chart-meta { font-size: 11px; color: var(--muted); text-align: right; }
+  .chart-canvas-wrap { position: relative; }
+
+  /* ── KPI TABLE ── */
+  .kpi-table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .kpi-table-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .kpi-table { width: 100%; border-collapse: collapse; }
+  .kpi-table th {
+    padding: 10px 16px;
+    font-size: 10px; font-weight: 600;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .kpi-table td {
+    padding: 13px 16px;
+    font-size: 12px; color: var(--text);
+    border-bottom: 1px solid #161616;
+    vertical-align: middle;
+  }
+  .kpi-table tr:last-child td { border-bottom: none; }
+  .kpi-table tr:hover td { background: var(--surface2); }
+  .funnel-tag {
+    display: inline-block;
+    padding: 2px 8px; border-radius: 3px;
+    font-size: 10px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .tag-awareness { background: #1a1400; color: var(--gold); }
+  .tag-consideration { background: #0d1525; color: #5dade2; }
+  .tag-conversion { background: #0d1f14; color: var(--green-lit); }
+  .tag-retention { background: #1f0d18; color: #c39bd3; }
+  .status-dot {
+    display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; margin-right: 6px;
+  }
+  .dot-green { background: var(--green-lit); }
+  .dot-yellow { background: var(--gold); }
+  .dot-red { background: var(--red); }
+  .kpi-mini-bar { display: flex; align-items: center; gap: 8px; }
+  .mini-bar-wrap { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .mini-bar-fill { height: 100%; border-radius: 2px; }
+  .mini-val { font-size: 11px; color: var(--muted); min-width: 36px; text-align: right; }
+
+  /* ── BOTTOM ROW ── */
+  .bottom-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+  }
+
+  /* ── PHASE CARD ── */
+  .phase-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+  .phase-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .phase-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .phase-period { font-size: 11px; color: var(--muted); }
+  .phase-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid #161616;
+    font-size: 12px; color: var(--label);
+  }
+  .phase-item:last-child { border-bottom: none; }
+  .phase-icon { font-size: 14px; }
+  .phase-item.done { color: var(--text); }
+  .phase-item.active { color: var(--gold); }
+
+  /* ── ROI CARD ── */
+  .roi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+  .roi-scenario {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid #161616;
+  }
+  .roi-scenario:last-child { border-bottom: none; }
+  .roi-label { font-size: 12px; color: var(--label); }
+  .roi-label strong { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 1px; }
+  .roi-nums { text-align: right; }
+  .roi-val {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px; font-weight: 700;
+  }
+  .roi-benefit { font-size: 11px; color: var(--muted); }
+
+  /* ── CHANNEL BUDGET ── */
+  .budget-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 0;
+    border-bottom: 1px solid #161616;
+  }
+  .budget-row:last-child { border-bottom: none; }
+  .budget-name { font-size: 12px; color: var(--label); }
+  .budget-bar-wrap { flex: 1; height: 4px; background: var(--border); border-radius: 2px; margin: 0 12px; overflow: hidden; }
+  .budget-bar-fill { height: 100%; background: var(--gold); border-radius: 2px; }
+  .budget-val { font-size: 12px; color: var(--text); font-weight: 500; min-width: 52px; text-align: right; }
+
+  /* ── TOOLTIP ── */
+  .tooltip-info {
+    display: inline-block; width: 14px; height: 14px;
+    border-radius: 50%; border: 1px solid var(--muted);
+    font-size: 9px; color: var(--muted);
+    text-align: center; line-height: 13px;
+    cursor: default; margin-left: 4px;
+  }
+
+  /* ── FOOTER ── */
+  .dash-footer {
+    padding: 16px 32px;
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .footer-note { font-size: 11px; color: var(--muted); }
+  .footer-brand { font-size: 11px; color: var(--muted); }
+  .footer-brand span { color: var(--gold); }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 1100px) {
+    .scorecard-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-grid { grid-template-columns: 1fr; }
+    .chart-wide { grid-column: 1; }
+    .bottom-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .scorecard-grid { grid-template-columns: 1fr; }
+    .topbar, .filterbar, .main { padding-left: 16px; padding-right: 16px; }
+  }
+
+  /* ── ANIMATIONS ── */
+  .fadeIn { animation: fadeIn 0.4s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .card-1 { animation-delay: 0.05s; }
+  .card-2 { animation-delay: 0.10s; }
+  .card-3 { animation-delay: 0.15s; }
+  .card-4 { animation-delay: 0.20s; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<header class="topbar">
+  <div class="topbar-left">
+    <div class="logo-mark">EF</div>
+    <div>
+      <div class="brand-name">Chicharronería El Farolito</div>
+      <div class="brand-sub">Digital Marketing Plan · KPI Dashboard</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="badge badge-plan">Jul–Dec 2026</span>
+    <span class="badge badge-live">● Live View</span>
+    <span class="last-update">Updated: Jun 2026</span>
+  </div>
+</header>
+
+<!-- FILTER BAR -->
+<nav class="filterbar">
+  <span class="filter-label">Funnel</span>
+  <button class="filter-btn active" onclick="setFilter('all', this)">All Stages</button>
+  <button class="filter-btn" onclick="setFilter('awareness', this)">Awareness</button>
+  <button class="filter-btn" onclick="setFilter('consideration', this)">Consideration</button>
+  <button class="filter-btn" onclick="setFilter('conversion', this)">Conversion</button>
+  <button class="filter-btn" onclick="setFilter('retention', this)">Retention</button>
+  <div class="filter-divider"></div>
+  <span class="filter-label">Phase</span>
+  <button class="filter-btn active" onclick="setPhase('all', this)">All Phases</button>
+  <button class="filter-btn" onclick="setPhase('1', this)">Phase 1 — Foundation</button>
+  <button class="filter-btn" onclick="setPhase('2', this)">Phase 2 — Acceleration</button>
+  <button class="filter-btn" onclick="setPhase('3', this)">Phase 3 — Loyalty</button>
+</nav>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- SCORECARDS -->
+  <div class="section-label">Primary KPIs — Objectives OE-1 to OE-5</div>
+  <div class="scorecard-grid">
+
+    <div class="scorecard fadeIn card-1">
+      <span class="sc-trend trend-neutral">Phase 1</span>
+      <div class="sc-label">Combined Social Followers</div>
+      <div class="sc-value">2,140 <span>/ 8,000</span></div>
+      <div class="sc-target">Target: 8,000 TikTok + Instagram by Dec 2026 — OE-1</div>
+      <div class="progress-bar"><div class="progress-fill fill-gold" style="width:27%"></div></div>
+    </div>
+
+    <div class="scorecard fadeIn card-2 green">
+      <span class="sc-trend trend-up">+22%</span>
+      <div class="sc-label">Monthly Organic Impressions</div>
+      <div class="sc-value">41,200 <span>/ 150K</span></div>
+      <div class="sc-target">Target: 150,000/month by Dec 2026 — OE-1</div>
+      <div class="progress-bar"><div class="progress-fill fill-green" style="width:27%"></div></div>
+    </div>
+
+    <div class="scorecard fadeIn card-3 blue">
+      <span class="sc-trend trend-neutral">Baseline</span>
+      <div class="sc-label">Website Monthly Sessions</div>
+      <div class="sc-value">124 <span>/ 500</span></div>
+      <div class="sc-target">Target: 500+ sessions/month by Sep 2026 — OE-2</div>
+      <div class="progress-bar"><div class="progress-fill fill-blue" style="width:25%"></div></div>
+    </div>
+
+    <div class="scorecard fadeIn card-4 red">
+      <span class="sc-trend trend-up">+12</span>
+      <div class="sc-label">WhatsApp Direct Orders</div>
+      <div class="sc-value">12 <span>/ 80/mo</span></div>
+      <div class="sc-target">Target: 80 direct orders/month by Dec 2026 — OE-3</div>
+      <div class="progress-bar"><div class="progress-fill fill-red" style="width:15%"></div></div>
+    </div>
+
+  </div>
+
+  <!-- CHARTS ROW 1 -->
+  <div class="charts-grid">
+
+    <!-- Benefit Ramp -->
+    <div class="chart-card chart-wide">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Monthly Benefit Projection vs. Investment — 6-Month Plan</div>
+          <div class="chart-subtitle">Incremental digital revenue + commission savings · Base case scenario</div>
+        </div>
+        <div class="chart-meta">S/ · Base Case ROI: −46.9%<br>Break-even: Month 9–10</div>
+      </div>
+      <div class="chart-canvas-wrap" style="height:220px">
+        <canvas id="benefitChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Follower Growth -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Social Follower Growth Trajectory</div>
+          <div class="chart-subtitle">TikTok + Instagram combined — OE-1</div>
+        </div>
+      </div>
+      <div class="chart-canvas-wrap" style="height:200px">
+        <canvas id="followerChart"></canvas>
+      </div>
+    </div>
+
+    <!-- GMB + Reviews -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Google Maps Rating Trajectory</div>
+          <div class="chart-subtitle">Target ≥ 4.2 by Dec 2026 — OE-2 + OE-4</div>
+        </div>
+      </div>
+      <div class="chart-canvas-wrap" style="height:200px">
+        <canvas id="ratingChart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- KPI TABLE -->
+  <div class="section-label">Full KPI Framework — By Funnel Stage</div>
+  <div class="kpi-table-card">
+    <div class="kpi-table-header">
+      <div class="chart-title">20 KPIs across Awareness → Consideration → Conversion → Retention</div>
+      <div class="chart-subtitle" id="kpiCount">Showing all 20 KPIs</div>
+    </div>
+    <table class="kpi-table" id="kpiTable">
+      <thead>
+        <tr>
+          <th>Stage</th>
+          <th>KPI</th>
+          <th>Target</th>
+          <th>Tool</th>
+          <th>Progress</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="kpiBody">
+        <!-- filled by JS -->
+      </tbody>
+    </table>
+  </div>
+
+  <!-- BOTTOM ROW -->
+  <div class="bottom-grid">
+
+    <!-- Phase tracker -->
+    <div class="phase-card">
+      <div class="chart-title" style="margin-bottom:14px">Implementation Phases</div>
+      <div style="margin-bottom:12px">
+        <div class="phase-header">
+          <span class="phase-title">Phase 1 — Foundation</span>
+          <span class="badge badge-live" style="font-size:10px">Active</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Jul–Aug 2026 · S/ 1,417/month</div>
+        <div class="phase-item done"><span class="phase-icon">✓</span> GMB profile 100% complete</div>
+        <div class="phase-item active"><span class="phase-icon">◉</span> Website v1.0 launch</div>
+        <div class="phase-item active"><span class="phase-icon">◉</span> WhatsApp Business setup</div>
+        <div class="phase-item"><span class="phase-icon">○</span> GA4 baseline configured</div>
+        <div class="phase-item"><span class="phase-icon">○</span> Instagram relaunch</div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
+        <div class="phase-header">
+          <span class="phase-title" style="color:var(--muted)">Phase 2 — Acceleration</span>
+          <span class="badge badge-plan" style="font-size:10px">Sep–Oct</span>
+        </div>
+        <div class="phase-item"><span class="phase-icon">○</span> Google Ads Search + Display</div>
+        <div class="phase-item"><span class="phase-icon">○</span> Meta Ads + TikTok Spark Ads</div>
+        <div class="phase-item"><span class="phase-icon">○</span> Mailchimp newsletter launch</div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
+        <div class="phase-header">
+          <span class="phase-title" style="color:var(--muted)">Phase 3 — Loyalty</span>
+          <span class="badge badge-plan" style="font-size:10px">Nov–Dec</span>
+        </div>
+        <div class="phase-item"><span class="phase-icon">○</span> WhatsApp loyalty sequence</div>
+        <div class="phase-item"><span class="phase-icon">○</span> Christmas campaign</div>
+        <div class="phase-item"><span class="phase-icon">○</span> Final KPI report + 2027 plan</div>
+      </div>
+    </div>
+
+    <!-- ROI Scenarios -->
+    <div class="roi-card">
+      <div class="chart-title" style="margin-bottom:4px">Cost / Benefit Analysis</div>
+      <div class="chart-subtitle" style="margin-bottom:16px">Three scenarios · 6-month horizon</div>
+
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Total Investment</div>
+        <div style="font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;color:var(--gold)">S/ 17,102</div>
+        <div style="font-size:11px;color:var(--muted)">Phase 1: S/1,417/mo → Phase 2–3: S/3,567/mo</div>
+      </div>
+
+      <div class="roi-scenario">
+        <div class="roi-label">
+          🟢 Optimistic (+20%)
+          <strong>+17.5% digital revenue / 100 WA orders</strong>
+        </div>
+        <div class="roi-nums">
+          <div class="roi-val" style="color:var(--green-lit)">−36.3%</div>
+          <div class="roi-benefit">S/ 10,890 benefit</div>
+        </div>
+      </div>
+      <div class="roi-scenario" style="background:var(--surface2);margin:0 -20px;padding:10px 20px">
+        <div class="roi-label">
+          🟡 Base Case
+          <strong>+25% digital revenue / 80 WA orders</strong>
+        </div>
+        <div class="roi-nums">
+          <div class="roi-val" style="color:var(--gold)">−46.9%</div>
+          <div class="roi-benefit">S/ 9,075 benefit</div>
+        </div>
+      </div>
+      <div class="roi-scenario">
+        <div class="roi-label">
+          🔴 Conservative (−30%)
+          <strong>+17.5% digital revenue / 55 WA orders</strong>
+        </div>
+        <div class="roi-nums">
+          <div class="roi-val" style="color:var(--red)">−62.9%</div>
+          <div class="roi-benefit">S/ 6,353 benefit</div>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:14px">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Benefit as % of Investment</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden">
+            <div style="height:100%;width:53.1%;background:var(--gold);border-radius:3px"></div>
+          </div>
+          <span style="font-size:12px;color:var(--gold);font-weight:600">53.1%</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-top:6px">Well below 170% cap · Break-even at Month 9–10</div>
+      </div>
+    </div>
+
+    <!-- Channel Budget -->
+    <div class="roi-card">
+      <div class="chart-title" style="margin-bottom:4px">Budget Allocation by Channel</div>
+      <div class="chart-subtitle" style="margin-bottom:16px">Monthly average Phase 2–3 · S/ 3,567/month</div>
+
+      <div class="budget-row">
+        <div class="budget-name">Google Ads (Search + Display)</div>
+        <div class="budget-bar-wrap"><div class="budget-bar-fill" style="width:74%"></div></div>
+        <div class="budget-val">S/ 1,050</div>
+      </div>
+      <div class="budget-row">
+        <div class="budget-name">Meta Ads + TikTok Ads</div>
+        <div class="budget-bar-wrap"><div class="budget-bar-fill" style="width:77%"></div></div>
+        <div class="budget-val">S/ 1,100</div>
+      </div>
+      <div class="budget-row">
+        <div class="budget-name">Organic Social Media</div>
+        <div class="budget-bar-wrap"><div class="budget-bar-fill" style="width:37%"></div></div>
+        <div class="budget-val">S/ 525</div>
+      </div>
+      <div class="budget-row">
+        <div class="budget-name">SEO / GMB / Website</div>
+        <div class="budget-bar-wrap"><div class="budget-bar-fill" style="width:35%"></div></div>
+        <div class="budget-val">S/ 500</div>
+      </div>
+      <div class="budget-row">
+        <div class="budget-name">Delivery Platform Optimization</div>
+        <div class="budget-bar-wrap"><div class="budget-bar-fill" style="width:11%"></div></div>
+        <div class="budget-val">S/ 150</div>
+      </div>
+      <div class="budget-row">
+        <div class="budget-name">eCRM (WhatsApp + Mailchimp)</div>
+        <div class="budget-bar-wrap"><div class="budget-bar-fill" style="width:5%"></div></div>
+        <div class="budget-val">S/ 75</div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px;display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:11px;color:var(--muted)">Phase 1 monthly total</span>
+        <span style="font-size:13px;color:var(--text);font-weight:600">S/ 1,417</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+        <span style="font-size:11px;color:var(--muted)">Phase 2–3 monthly total</span>
+        <span style="font-size:13px;color:var(--gold);font-weight:600">S/ 3,567</span>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<!-- FOOTER -->
+<footer class="dash-footer">
+  <div class="footer-note">All figures include [TE] Team Estimates based on Lima SME benchmarks. Validate actuals from Phase 1 GA4 baseline (Activity A6, July 2026).</div>
+  <div class="footer-brand">E-Marketing 2026-1 · ESAN University · S-005 · <span>El Farolito DMP</span></div>
+</footer>
+
+<script>
+// ── KPI DATA ──────────────────────────────────────────────────────────────
+const kpis = [
+  { stage:'awareness',      label:'TikTok Monthly Video Views',         target:'200,000/mo by Dec',  tool:'TikTok Studio',      progress:21, status:'yellow' },
+  { stage:'awareness',      label:'TikTok Follower Growth (net/month)', target:'+500/mo from Phase 2',tool:'TikTok Studio',      progress:40, status:'yellow' },
+  { stage:'awareness',      label:'Instagram Reach (Reels)',            target:'5,000 unique/mo by Oct',tool:'Meta Business Suite',progress:18, status:'yellow' },
+  { stage:'awareness',      label:'Combined Social Followers',          target:'8,000+ by Dec 2026', tool:'TikTok + Meta Suite', progress:27, status:'yellow' },
+  { stage:'awareness',      label:'GMB Profile Views',                  target:'+20% vs Jul baseline',tool:'Google Business Profile',progress:35, status:'green' },
+  { stage:'awareness',      label:'Google Ads Display Impressions',     target:'20,000+/mo (Phase 2)',tool:'Google Ads',          progress:0,  status:'yellow' },
+  { stage:'consideration',  label:'Website Monthly Sessions',           target:'500+ by Sep 2026',   tool:'Google Analytics 4',  progress:25, status:'yellow' },
+  { stage:'consideration',  label:'GMB Direction Clicks',               target:'+30% vs baseline',   tool:'GMB / GA4',           progress:30, status:'yellow' },
+  { stage:'consideration',  label:'GMB Phone Call Clicks',              target:'50+/mo by Phase 2',  tool:'Google Ads / GMB',    progress:10, status:'yellow' },
+  { stage:'consideration',  label:'Google Ads CTR (Search)',            target:'> 5%',               tool:'Google Ads',          progress:0,  status:'yellow' },
+  { stage:'consideration',  label:'Google Ads CPC (Search)',            target:'< S/ 1.50',          tool:'Google Ads',          progress:0,  status:'yellow' },
+  { stage:'consideration',  label:'Meta Ads CTR',                       target:'> 2.5%',             tool:'Meta Ads Manager',    progress:0,  status:'yellow' },
+  { stage:'conversion',     label:'WhatsApp Direct Orders',             target:'80+/mo by Dec 2026', tool:'WhatsApp (manual)',    progress:15, status:'yellow' },
+  { stage:'conversion',     label:'Direct Order Share (%)',             target:'15–20% of delivery', tool:'WA + Platform dash',  progress:5,  status:'red'    },
+  { stage:'conversion',     label:'Delivery Platform Order Volume',     target:'+15% vs Jul baseline',tool:'Rappi/PedidosYa',    progress:20, status:'yellow' },
+  { stage:'conversion',     label:'Delivery Platform Avg Rating',       target:'≥ 4.5 stars',        tool:'Rappi/PedidosYa',     progress:80, status:'green'  },
+  { stage:'conversion',     label:'New Google Maps Reviews/month',      target:'50+/mo by Sep 2026', tool:'Google Business',     progress:22, status:'yellow' },
+  { stage:'retention',      label:'Email Open Rate',                    target:'> 25%',              tool:'Mailchimp Reports',   progress:0,  status:'yellow' },
+  { stage:'retention',      label:'Email Subscriber List Size',         target:'300+ by Dec 2026',   tool:'Mailchimp',           progress:0,  status:'yellow' },
+  { stage:'retention',      label:'Review Response Rate (72h)',         target:'≥ 90%',              tool:'Google Business',     progress:60, status:'yellow' },
+];
+
+const stageColors = {
+  awareness:     { cls:'tag-awareness',     bar:'#C9952A' },
+  consideration: { cls:'tag-consideration', bar:'#2980b9' },
+  conversion:    { cls:'tag-conversion',    bar:'#27ae60' },
+  retention:     { cls:'tag-retention',     bar:'#c39bd3' },
+};
+
+function renderTable(filter) {
+  const body = document.getElementById('kpiBody');
+  const count = document.getElementById('kpiCount');
+  const rows = filter === 'all' ? kpis : kpis.filter(k => k.stage === filter);
+  count.textContent = `Showing ${rows.length} KPI${rows.length !== 1 ? 's' : ''}`;
+  body.innerHTML = rows.map(k => {
+    const sc = stageColors[k.stage];
+    const dotCls = k.status === 'green' ? 'dot-green' : k.status === 'red' ? 'dot-red' : 'dot-yellow';
+    const statusText = k.status === 'green' ? 'On Track' : k.status === 'red' ? 'At Risk' : 'In Progress';
+    return `<tr data-stage="${k.stage}">
+      <td><span class="funnel-tag ${sc.cls}">${k.stage}</span></td>
+      <td style="font-weight:500">${k.label}</td>
+      <td style="color:var(--muted)">${k.target}</td>
+      <td style="color:var(--muted);font-size:11px">${k.tool}</td>
+      <td style="min-width:120px">
+        <div class="kpi-mini-bar">
+          <div class="mini-bar-wrap">
+            <div class="mini-bar-fill" style="width:${k.progress}%;background:${sc.bar}"></div>
+          </div>
+          <span class="mini-val">${k.progress}%</span>
+        </div>
+      </td>
+      <td><span class="status-dot ${dotCls}"></span>${statusText}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── FILTER LOGIC ──────────────────────────────────────────────────────────
+let activeFilter = 'all';
+function setFilter(val, btn) {
+  activeFilter = val;
+  document.querySelectorAll('.filterbar .filter-btn').forEach(b => {
+    if (['all','awareness','consideration','conversion','retention'].includes(b.textContent.toLowerCase().split(' ')[0]) ||
+        b.textContent === 'All Stages') {
+      b.classList.remove('active');
+    }
+  });
+  btn.classList.add('active');
+  renderTable(val);
+}
+function setPhase(val, btn) {
+  const phaseBtns = [...document.querySelectorAll('.filterbar .filter-btn')].filter(b =>
+    ['All Phases','Phase 1 — Foundation','Phase 2 — Acceleration','Phase 3 — Loyalty'].includes(b.textContent)
+  );
+  phaseBtns.forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ── CHART.JS DEFAULTS ─────────────────────────────────────────────────────
+Chart.defaults.color = '#666';
+Chart.defaults.font.family = 'Inter';
+Chart.defaults.font.size = 11;
+
+const months = ['Jul','Aug','Sep','Oct','Nov','Dec'];
+
+// Benefit vs Investment chart
+new Chart(document.getElementById('benefitChart'), {
+  type: 'bar',
+  data: {
+    labels: months,
+    datasets: [
+      {
+        label: 'Monthly Investment (S/)',
+        data: [1417, 1417, 3567, 3567, 3567, 3567],
+        backgroundColor: '#1a1a1a',
+        borderColor: '#2a2a2a',
+        borderWidth: 1,
+        borderRadius: 4,
+      },
+      {
+        label: 'Projected Benefit (S/)',
+        data: [81, 600, 1199, 1799, 2398, 2998],
+        backgroundColor: 'rgba(201,149,42,0.85)',
+        borderColor: '#C9952A',
+        borderWidth: 1,
+        borderRadius: 4,
+      },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'top', labels: { color: '#888', boxWidth: 12, padding: 16 } },
+      tooltip: {
+        backgroundColor: '#111',
+        borderColor: '#2a2a2a',
+        borderWidth: 1,
+        callbacks: {
+          label: ctx => ` S/ ${ctx.raw.toLocaleString()}`
+        }
+      }
+    },
+    scales: {
+      x: { grid: { color: '#1a1a1a' }, ticks: { color: '#666' } },
+      y: {
+        grid: { color: '#1a1a1a' },
+        ticks: { color: '#666', callback: v => 'S/ ' + v.toLocaleString() }
+      }
+    }
+  }
+});
+
+// Follower growth chart
+new Chart(document.getElementById('followerChart'), {
+  type: 'line',
+  data: {
+    labels: months,
+    datasets: [
+      {
+        label: 'TikTok Followers',
+        data: [800, 1400, 2200, 3500, 5000, 6200],
+        borderColor: '#C9952A',
+        backgroundColor: 'rgba(201,149,42,0.08)',
+        fill: true, tension: 0.4, pointRadius: 4,
+        pointBackgroundColor: '#C9952A',
+      },
+      {
+        label: 'Instagram Followers',
+        data: [0, 200, 500, 900, 1400, 1800],
+        borderColor: '#2980b9',
+        backgroundColor: 'rgba(41,128,185,0.06)',
+        fill: true, tension: 0.4, pointRadius: 4,
+        pointBackgroundColor: '#2980b9',
+      },
+      {
+        label: 'Target (Combined)',
+        data: [1333,2667,4000,5333,6667,8000],
+        borderColor: '#333',
+        borderDash: [4,4],
+        fill: false, tension: 0, pointRadius: 0,
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'top', labels: { color: '#888', boxWidth: 12, padding: 12 } },
+      tooltip: { backgroundColor: '#111', borderColor: '#2a2a2a', borderWidth: 1 }
+    },
+    scales: {
+      x: { grid: { color: '#1a1a1a' }, ticks: { color: '#666' } },
+      y: { grid: { color: '#1a1a1a' }, ticks: { color: '#666' } }
+    }
+  }
+});
+
+// Google Maps rating chart
+new Chart(document.getElementById('ratingChart'), {
+  type: 'line',
+  data: {
+    labels: months,
+    datasets: [
+      {
+        label: 'Google Maps Rating',
+        data: [4.0, 4.02, 4.06, 4.10, 4.15, 4.20],
+        borderColor: '#C9952A',
+        backgroundColor: 'rgba(201,149,42,0.1)',
+        fill: true, tension: 0.3, pointRadius: 5,
+        pointBackgroundColor: '#C9952A',
+      },
+      {
+        label: 'Target (4.2)',
+        data: [4.2,4.2,4.2,4.2,4.2,4.2],
+        borderColor: '#27ae60',
+        borderDash: [4,4],
+        fill: false, pointRadius: 0,
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'top', labels: { color: '#888', boxWidth: 12, padding: 12 } },
+      tooltip: { backgroundColor: '#111', borderColor: '#2a2a2a', borderWidth: 1 }
+    },
+    scales: {
+      x: { grid: { color: '#1a1a1a' }, ticks: { color: '#666' } },
+      y: {
+        grid: { color: '#1a1a1a' }, ticks: { color: '#666' },
+        min: 3.8, max: 4.4,
+        ticks: { stepSize: 0.1, color: '#666' }
+      }
+    }
+  }
+});
+
+// Init
+renderTable('all');
+</script>
+</body>
+</html>
